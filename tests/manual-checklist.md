@@ -1,7 +1,7 @@
 # 手动验证清单
 
 - [ ] 在 `edge://extensions` 加载本目录后，扩展无 manifest 错误。
-- [ ] 扩展选项页默认显示 `https://api.deepseek.com/v1` 和 `v4-flash`。
+- [ ] 扩展选项页默认显示 `https://api.deepseek.com` 和 `deepseek-v4-flash`。
 - [ ] 填入 API Key 后“测试连接”能显示结果，Key 不会显示在状态文字中。
 - [ ] Codeforces 题库列表页不出现翻译状态，也不触发 API 请求。
 - [ ] 打开具体题目页后出现“翻译中”，随后变为“已完成”。
