@@ -51,12 +51,56 @@ async function requestDeepSeek(segments, config, signal) {
   return payload;
 }
 
+async function requestPlainTranslation(segment, config) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
+  try {
+    const response = await fetch(endpoint(config.apiBaseUrl), {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${config.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: config.model,
+        temperature: 0.1,
+        thinking: { type: 'disabled' },
+        max_tokens: 3000,
+        stream: false,
+        messages: [
+          {
+            role: 'system',
+            content: '把用户提供的 Codeforces 题目片段翻译成简体中文。只输出译文正文，不要 JSON、ID、解释或 Markdown 围栏。保留变量名、数字、公式、代码、URL 和 __CFZH_TOKEN_N__ 占位符。',
+          },
+          { role: 'user', content: segment.text },
+        ],
+      }),
+    });
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 180);
+      throw new Error(`DeepSeek HTTP ${response.status}${detail ? `: ${detail}` : ''}`);
+    }
+    const payload = await response.json();
+    const content = payload?.choices?.[0]?.message?.content;
+    if (typeof content !== 'string' || !content.trim()) throw new Error(`段落 ${segment.id} 未返回译文`);
+    return content.trim();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function translateBatch(segments, config) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 30000);
   try {
     const payload = await requestDeepSeek(segments, config, controller.signal);
-    return parseDeepSeekResponse(payload, segments.map(({ id }) => id), { allowPartial: true });
+    try {
+      return parseDeepSeekResponse(payload, segments.map(({ id }) => id), { allowPartial: true });
+    } catch (error) {
+      if (/JSON|段落 ID|未知段落|返回格式|返回内容为空/.test(error.message)) return {};
+      throw error;
+    }
   } finally {
     clearTimeout(timer);
   }
@@ -65,18 +109,14 @@ async function translateBatch(segments, config) {
 export async function translateSegments(segments) {
   const config = await loadConfig();
   if (!config.apiKey) throw new Error('请先在扩展设置页填写 DeepSeek API Key');
-  let remaining = [...segments];
-  const translations = {};
-  for (let attempt = 0; attempt < 2 && remaining.length; attempt += 1) {
-    const batches = attempt === 0 ? [remaining] : remaining.map((segment) => [segment]);
-    for (const batch of batches) {
-      const partial = await translateBatch(batch, config);
-      Object.assign(translations, partial);
-    }
-    remaining = segments.filter(({ id }) => !Object.prototype.hasOwnProperty.call(translations, id));
-  }
-  if (remaining.length) {
-    throw new Error(`DeepSeek 多次返回不完整，缺少段落：${remaining.slice(0, 8).map(({ id }) => id).join(', ')}`);
+  const translations = await translateBatch(segments, config);
+  const remaining = segments.filter(({ id }) => !Object.prototype.hasOwnProperty.call(translations, id));
+  for (let start = 0; start < remaining.length; start += 4) {
+    const group = remaining.slice(start, start + 4);
+    const values = await Promise.all(group.map((segment) => requestPlainTranslation(segment, config)));
+    group.forEach((segment, index) => {
+      translations[segment.id] = values[index];
+    });
   }
   return translations;
 }
