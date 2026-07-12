@@ -13,11 +13,15 @@ export function parseDeepSeekResponse(payload, expectedIds) {
   } catch {
     const start = candidate.indexOf('{');
     const end = candidate.lastIndexOf('}');
-    if (start < 0 || end <= start) throw new Error('DeepSeek 返回的不是有效 JSON');
+    if (start < 0 || end <= start) {
+      const preview = candidate.slice(0, 120).replace(/\s+/g, ' ');
+      throw new Error(`DeepSeek 返回的不是有效 JSON（响应开头：${preview}）`);
+    }
     try {
       parsed = JSON.parse(candidate.slice(start, end + 1));
     } catch {
-      throw new Error('DeepSeek 返回的不是有效 JSON');
+      const preview = candidate.slice(0, 120).replace(/\s+/g, ' ');
+      throw new Error(`DeepSeek 返回的不是有效 JSON（响应开头：${preview}）`);
     }
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
