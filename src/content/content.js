@@ -154,15 +154,21 @@
           const protectedValue = protectText(source);
           return { id, text: protectedValue.value, tokens: protectedValue.tokens };
         });
-        const response = await chrome.runtime.sendMessage({
-          type: 'translateSegments',
-          segments: requestSegments.map(({ id, text }) => ({ id, text })),
-        });
-        if (!response?.ok) throw new Error(response?.error || '翻译请求失败');
+        const translations = {};
+        const batchSize = 24;
+        for (let start = 0; start < requestSegments.length; start += batchSize) {
+          const batch = requestSegments.slice(start, start + batchSize);
+          const response = await chrome.runtime.sendMessage({
+            type: 'translateSegments',
+            segments: batch.map(({ id, text }) => ({ id, text })),
+          });
+          if (!response?.ok) throw new Error(response?.error || '翻译请求失败');
+          Object.assign(translations, response.translations);
+        }
         const translationsWithTokens = {};
         for (const segment of requestSegments) {
           translationsWithTokens[segment.id] = {
-            text: restoreText(response.translations[segment.id], segment.tokens),
+            text: restoreText(translations[segment.id], segment.tokens),
             source: segments.find((item) => item.id === segment.id).source,
           };
         }
