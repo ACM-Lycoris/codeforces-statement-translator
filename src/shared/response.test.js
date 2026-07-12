@@ -7,6 +7,13 @@ test('parses only the expected JSON segment IDs', () => {
   assert.deepEqual(result, { p1: '中文' });
 });
 
+test('accepts fenced JSON and surrounding model prose', () => {
+  const result = parseDeepSeekResponse({
+    choices: [{ message: { content: '下面是结果：\n```json\n{"p1":"中文"}\n```' } }],
+  }, ['p1']);
+  assert.deepEqual(result, { p1: '中文' });
+});
+
 test('rejects missing segment IDs', () => {
   assert.throws(() => parseDeepSeekResponse({ choices: [{ message: { content: '{"p2":"中文"}' } }] }, ['p1']), /段落 ID/);
 });

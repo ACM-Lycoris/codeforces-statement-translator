@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task with review checkpoints.
 
-**Goal:** 构建一个独立的 Manifest V3 Edge 扩展，在打开 Codeforces 具体题目页时自动使用 DeepSeek 兼容接口翻译题面和常见界面，默认模型为 `v4-flash`。
+**Goal:** 构建一个独立的 Manifest V3 Edge 扩展，在打开 Codeforces 具体题目页时自动使用 DeepSeek 兼容接口翻译题面和常见界面，默认模型为 `deepseek-v4-flash`。
 
 **Architecture:** Content script 只负责题目页识别、DOM 文本节点提取和替换；service worker 读取本地配置并调用 DeepSeek `/chat/completions`；options page 保存 API 地址、Key 和模型。翻译前保护代码、公式和样例节点，翻译结果以段落 ID JSON 返回并校验后再写回 DOM。
 
@@ -11,7 +11,7 @@
 ## Global Constraints
 
 - 扩展项目必须位于 `E:\\blog\\codeforces-zh-edge`，不得修改 `ACM-Lycoris.github.io`。
-- 默认 API 地址为 `https://api.deepseek.com/v1`，默认模型为 `v4-flash`。
+- 默认 API 地址为 `https://api.deepseek.com`，默认模型为 `deepseek-v4-flash`。
 - API Key 只能存入 `chrome.storage.local`，不得进入源码、manifest 或提交记录。
 - 只有 Codeforces 具体题目 URL 自动触发翻译；其他页面不得自动调用接口。
 - 代码块、公式、样例输入输出、图片和链接结构必须保持可用。

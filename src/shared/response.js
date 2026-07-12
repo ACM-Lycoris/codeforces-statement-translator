@@ -1,11 +1,24 @@
 export function parseDeepSeekResponse(payload, expectedIds) {
-  const content = payload?.choices?.[0]?.message?.content;
-  if (typeof content !== 'string') throw new Error('DeepSeek 返回内容为空');
+  const rawContent = payload?.choices?.[0]?.message?.content;
+  const content = Array.isArray(rawContent)
+    ? rawContent.map((part) => typeof part === 'string' ? part : part?.text || '').join('')
+    : rawContent;
+  if (typeof content !== 'string' || !content.trim()) throw new Error('DeepSeek 返回内容为空');
+  const raw = content.replace(/^\uFEFF/, '').trim();
+  const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  const candidate = fenced ? fenced[1].trim() : raw;
   let parsed;
   try {
-    parsed = JSON.parse(content.replace(/^```json\s*/i, '').replace(/\s*```$/, '').trim());
+    parsed = JSON.parse(candidate);
   } catch {
-    throw new Error('DeepSeek 返回的不是有效 JSON');
+    const start = candidate.indexOf('{');
+    const end = candidate.lastIndexOf('}');
+    if (start < 0 || end <= start) throw new Error('DeepSeek 返回的不是有效 JSON');
+    try {
+      parsed = JSON.parse(candidate.slice(start, end + 1));
+    } catch {
+      throw new Error('DeepSeek 返回的不是有效 JSON');
+    }
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('DeepSeek 返回格式不正确');

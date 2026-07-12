@@ -19,9 +19,9 @@
 
 扩展设置页包含：
 
-1. API 地址，默认 `https://api.deepseek.com/v1`，请求时拼接 `/chat/completions`。
+1. API 地址，默认 `https://api.deepseek.com`，请求时拼接 `/chat/completions`。
 2. API Key。
-3. 模型名，默认 `v4-flash`。
+3. 模型名，默认 `deepseek-v4-flash`。
 4. 是否启用 Codeforces 常见界面词典。
 5. 保存、测试连接、清空缓存按钮。
 
@@ -60,12 +60,12 @@ API Key 通过 `chrome.storage.local` 保存，绝不硬编码进源码、manife
 默认请求：
 
 ```text
-POST https://api.deepseek.com/v1/chat/completions
+POST https://api.deepseek.com/chat/completions
 Authorization: Bearer <API Key>
 Content-Type: application/json
 ```
 
-请求体使用 `model` 和 `messages` 字段；实现允许用户修改 API 地址和模型名，以兼容 DeepSeek 的其他部署入口。默认模型为 `v4-flash`。实现不在扩展中预置任何真实 Key。
+请求体使用 `model`、`messages` 和 `response_format: { "type": "json_object" }` 字段；实现允许用户修改 API 地址和模型名，以兼容 DeepSeek 的其他部署入口。默认模型为 `deepseek-v4-flash`。实现不在扩展中预置任何真实 Key。
 
 ## 错误处理与安全边界
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_CONFIG, normalizeConfig } from './config.js';
 
-test('defaults to DeepSeek v4-flash configuration', () => {
+test('defaults to the official DeepSeek V4 Flash model ID', () => {
   assert.deepEqual(normalizeConfig({}), DEFAULT_CONFIG);
 });
 

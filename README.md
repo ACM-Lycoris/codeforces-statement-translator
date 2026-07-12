@@ -12,8 +12,8 @@
 
 默认配置：
 
-- API 地址：`https://api.deepseek.com/v1`
-- 模型：`v4-flash`
+- API 地址：`https://api.deepseek.com`
+- 模型：`deepseek-v4-flash`
 
 如果你的 DeepSeek 账号实际使用其他模型名，可以在设置页直接改模型字段。API Key 只保存于 Edge 的本地扩展存储，不要把它写进代码或提交到 Git。
 

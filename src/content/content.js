@@ -2,7 +2,7 @@
   'use strict';
 
   const CONFIG_KEY = 'cfZhConfig';
-  const DEFAULT_MODEL = 'v4-flash';
+  const DEFAULT_MODEL = 'deepseek-v4-flash';
   const CACHE_PREFIX = 'cfZhCache:';
   const PROBLEM_PATH = /^\/(?:problemset\/problem\/\d+\/[A-Za-z0-9]+|contest\/\d+\/problem\/[A-Za-z0-9]+)(?:\/|$)/;
   const UI_DICTIONARY = {

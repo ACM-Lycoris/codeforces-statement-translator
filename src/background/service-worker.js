@@ -4,6 +4,7 @@ import { parseDeepSeekResponse } from '../shared/response.js';
 const SYSTEM_PROMPT = [
   '你是 Codeforces 竞赛题目翻译器。把每个段落翻译成简体中文。',
   '只返回一个 JSON 对象，键必须与输入段落 ID 完全一致，值为翻译后的纯文本。',
+  'JSON 示例：{"p0":"翻译后的文本"}。不要在 JSON 前后添加说明。',
   '不要翻译变量名、函数名、数字、单位、公式、代码、URL 或 __CFZH_TOKEN_N__ 占位符。',
   '保持竞赛题意准确，保留换行和列表结构，不要添加解释、Markdown 代码围栏或额外键。',
 ].join('\n');
@@ -23,6 +24,10 @@ async function requestDeepSeek(segments, config, signal) {
     body: JSON.stringify({
       model: config.model,
       temperature: 0.1,
+      thinking: { type: 'disabled' },
+      response_format: { type: 'json_object' },
+      max_tokens: 12000,
+      stream: false,
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
         { role: 'user', content: JSON.stringify(segments) },
@@ -33,7 +38,11 @@ async function requestDeepSeek(segments, config, signal) {
     const detail = (await response.text()).slice(0, 180);
     throw new Error(`DeepSeek HTTP ${response.status}${detail ? `: ${detail}` : ''}`);
   }
-  return response.json();
+  const payload = await response.json();
+  if (payload?.choices?.[0]?.finish_reason === 'length') {
+    throw new Error('DeepSeek 输出被截断，请重试');
+  }
+  return payload;
 }
 
 export async function translateSegments(segments) {

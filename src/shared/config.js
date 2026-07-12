@@ -2,9 +2,9 @@ export const CONFIG_STORAGE_KEY = 'cfZhConfig';
 export const CACHE_PREFIX = 'cfZhCache:';
 
 export const DEFAULT_CONFIG = Object.freeze({
-  apiBaseUrl: 'https://api.deepseek.com/v1',
+  apiBaseUrl: 'https://api.deepseek.com',
   apiKey: '',
-  model: 'v4-flash',
+  model: 'deepseek-v4-flash',
   translateUi: true,
 });
 
