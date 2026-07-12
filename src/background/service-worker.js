@@ -45,17 +45,34 @@ async function requestDeepSeek(segments, config, signal) {
   return payload;
 }
 
-export async function translateSegments(segments) {
-  const config = await loadConfig();
-  if (!config.apiKey) throw new Error('请先在扩展设置页填写 DeepSeek API Key');
+async function translateBatch(segments, config) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 30000);
   try {
     const payload = await requestDeepSeek(segments, config, controller.signal);
-    return parseDeepSeekResponse(payload, segments.map(({ id }) => id));
+    return parseDeepSeekResponse(payload, segments.map(({ id }) => id), { allowPartial: true });
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function translateSegments(segments) {
+  const config = await loadConfig();
+  if (!config.apiKey) throw new Error('请先在扩展设置页填写 DeepSeek API Key');
+  let remaining = [...segments];
+  const translations = {};
+  for (let attempt = 0; attempt < 2 && remaining.length; attempt += 1) {
+    const batches = attempt === 0 ? [remaining] : remaining.map((segment) => [segment]);
+    for (const batch of batches) {
+      const partial = await translateBatch(batch, config);
+      Object.assign(translations, partial);
+    }
+    remaining = segments.filter(({ id }) => !Object.prototype.hasOwnProperty.call(translations, id));
+  }
+  if (remaining.length) {
+    throw new Error(`DeepSeek 多次返回不完整，缺少段落：${remaining.slice(0, 8).map(({ id }) => id).join(', ')}`);
+  }
+  return translations;
 }
 
 export async function testConnection() {

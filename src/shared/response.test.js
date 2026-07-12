@@ -17,3 +17,8 @@ test('accepts fenced JSON and surrounding model prose', () => {
 test('rejects missing segment IDs', () => {
   assert.throws(() => parseDeepSeekResponse({ choices: [{ message: { content: '{"p2":"中文"}' } }] }, ['p1']), /段落 ID/);
 });
+
+test('can return a partial map for retrying missing IDs', () => {
+  const result = parseDeepSeekResponse({ choices: [{ message: { content: '{"p1":"中文"}' } }] }, ['p1', 'p2'], { allowPartial: true });
+  assert.deepEqual(result, { p1: '中文' });
+});

@@ -1,4 +1,4 @@
-export function parseDeepSeekResponse(payload, expectedIds) {
+export function parseDeepSeekResponse(payload, expectedIds, { allowPartial = false } = {}) {
   const rawContent = payload?.choices?.[0]?.message?.content;
   const content = Array.isArray(rawContent)
     ? rawContent.map((part) => typeof part === 'string' ? part : part?.text || '').join('')
@@ -29,11 +29,16 @@ export function parseDeepSeekResponse(payload, expectedIds) {
   }
   const expected = new Set(expectedIds);
   const actual = Object.keys(parsed);
-  if (actual.length !== expected.size || actual.some((id) => !expected.has(id))) {
-    throw new Error('DeepSeek 返回的段落 ID 不完整');
+  const unexpected = actual.filter((id) => !expected.has(id));
+  if (unexpected.length) {
+    throw new Error(`DeepSeek 返回了未知段落 ID：${unexpected.slice(0, 5).join(', ')}`);
   }
-  for (const id of expected) {
+  const missing = expectedIds.filter((id) => !Object.prototype.hasOwnProperty.call(parsed, id));
+  if (missing.length && !allowPartial) {
+    throw new Error(`DeepSeek 返回的段落 ID 不完整：${missing.slice(0, 8).join(', ')}`);
+  }
+  for (const id of actual) {
     if (typeof parsed[id] !== 'string') throw new Error(`翻译段落 ${id} 不是文本`);
   }
-  return parsed;
+  return Object.fromEntries(actual.filter((id) => expected.has(id)).map((id) => [id, parsed[id]]));
 }
