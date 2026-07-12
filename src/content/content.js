@@ -111,8 +111,9 @@
 
   async function getConfig() {
     const stored = await chrome.storage.local.get(CONFIG_KEY);
+    const storedModel = String(stored[CONFIG_KEY]?.model || DEFAULT_MODEL).trim();
     return {
-      model: String(stored[CONFIG_KEY]?.model || DEFAULT_MODEL).trim() || DEFAULT_MODEL,
+      model: storedModel === 'v4-flash' ? DEFAULT_MODEL : (storedModel || DEFAULT_MODEL),
       translateUi: stored[CONFIG_KEY]?.translateUi !== false,
     };
   }

@@ -9,12 +9,15 @@ export const DEFAULT_CONFIG = Object.freeze({
 });
 
 export function normalizeConfig(input = {}) {
-  const apiBaseUrl = String(input.apiBaseUrl ?? DEFAULT_CONFIG.apiBaseUrl)
+  let apiBaseUrl = String(input.apiBaseUrl ?? DEFAULT_CONFIG.apiBaseUrl)
     .trim().replace(/\/+$/, '');
+  if (apiBaseUrl === 'https://api.deepseek.com/v1') apiBaseUrl = DEFAULT_CONFIG.apiBaseUrl;
+  const rawModel = String(input.model ?? DEFAULT_CONFIG.model).trim();
+  const model = rawModel === 'v4-flash' ? DEFAULT_CONFIG.model : rawModel;
   return {
     apiBaseUrl: apiBaseUrl || DEFAULT_CONFIG.apiBaseUrl,
     apiKey: String(input.apiKey ?? '').trim(),
-    model: String(input.model ?? DEFAULT_CONFIG.model).trim() || DEFAULT_CONFIG.model,
+    model: model || DEFAULT_CONFIG.model,
     translateUi: input.translateUi !== false,
   };
 }
