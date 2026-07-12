@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseDeepSeekResponse } from './response.js';
+
+test('parses only the expected JSON segment IDs', () => {
+  const result = parseDeepSeekResponse({ choices: [{ message: { content: '{"p1":"中文"}' } }] }, ['p1']);
+  assert.deepEqual(result, { p1: '中文' });
+});
+
+test('rejects missing segment IDs', () => {
+  assert.throws(() => parseDeepSeekResponse({ choices: [{ message: { content: '{"p2":"中文"}' } }] }, ['p1']), /段落 ID/);
+});

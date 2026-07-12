@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Codeforces 中文翻译设置</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main class="card">
+    <h1>Codeforces 中文翻译</h1>
+    <p class="hint">配置 DeepSeek 兼容接口。API Key 仅保存在本机扩展存储中。</p>
+    <form id="settings-form">
+      <label for="apiBaseUrl">API 地址</label>
+      <input id="apiBaseUrl" name="apiBaseUrl" type="url" required>
+      <label for="apiKey">API Key</label>
+      <input id="apiKey" name="apiKey" type="password" autocomplete="off" placeholder="sk-..." required>
+      <label for="model">模型名</label>
+      <input id="model" name="model" type="text" required>
+      <label class="checkbox"><input id="translateUi" name="translateUi" type="checkbox"> 翻译 Codeforces 常见界面文字</label>
+      <div class="actions">
+        <button id="save" type="submit">保存设置</button>
+        <button id="testConnection" type="button">测试连接</button>
+        <button id="clearCache" type="button" class="secondary">清空翻译缓存</button>
+      </div>
+      <p id="status" class="status" role="status"></p>
+    </form>
+  </main>
+  <script type="module" src="options.js"></script>
+</body>
+</html>
