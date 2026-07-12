@@ -30,8 +30,12 @@ export function parseDeepSeekResponse(payload, expectedIds, { allowPartial = fal
   const expected = new Set(expectedIds);
   const actual = Object.keys(parsed);
   const unexpected = actual.filter((id) => !expected.has(id));
-  if (unexpected.length) {
+  if (unexpected.length && !allowPartial) {
     throw new Error(`DeepSeek 返回了未知段落 ID：${unexpected.slice(0, 5).join(', ')}`);
+  }
+  if (allowPartial && expectedIds.length === 1 && !Object.prototype.hasOwnProperty.call(parsed, expectedIds[0])) {
+    const stringValues = actual.filter((id) => typeof parsed[id] === 'string').map((id) => parsed[id]);
+    if (stringValues.length === 1) return { [expectedIds[0]]: stringValues[0] };
   }
   const missing = expectedIds.filter((id) => !Object.prototype.hasOwnProperty.call(parsed, id));
   if (missing.length && !allowPartial) {

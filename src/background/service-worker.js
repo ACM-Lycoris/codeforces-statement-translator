@@ -30,7 +30,13 @@ async function requestDeepSeek(segments, config, signal) {
       stream: false,
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content: JSON.stringify(segments) },
+        {
+          role: 'user',
+          content: JSON.stringify({
+            required_ids: segments.map(({ id }) => id),
+            segments,
+          }),
+        },
       ],
     }),
   });
