@@ -134,7 +134,7 @@
     const runId = ++activeRun;
     const root = document.querySelector('.problem-statement');
     if (!isProblemPage(location.href) || !root) return;
-    setStatus('loading', '翻译中…（扩展 0.1.1）');
+    setStatus('loading', '翻译中…（扩展 0.1.2）');
     const config = await getConfig();
     const segments = collectSegments(root);
     if (!segments.length) {
