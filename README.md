@@ -6,7 +6,7 @@
 
 1. 打开 Edge，进入 `edge://extensions`。
 2. 开启右下角的“开发人员模式”。
-3. 点击“加载解压缩的扩展”，选择 `E:\blog\codeforces-zh-edge` 文件夹。
+3. 点击“加载解压缩的扩展”，选择 `D:\codeforces-zh-edge` 文件夹。
 4. 点击扩展的“详细信息” → “扩展选项”。
 5. 在设置页的 **API Key** 输入框填入你的 DeepSeek Key，保存即可。
 

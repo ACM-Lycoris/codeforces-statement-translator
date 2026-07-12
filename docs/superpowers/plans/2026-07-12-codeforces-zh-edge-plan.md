@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- 扩展项目必须位于 `E:\\blog\\codeforces-zh-edge`，不得修改 `ACM-Lycoris.github.io`。
+- 扩展项目必须位于 `D:\\codeforces-zh-edge`，不得修改 `ACM-Lycoris.github.io`。
 - 默认 API 地址为 `https://api.deepseek.com`，默认模型为 `deepseek-v4-flash`。
 - API Key 只能存入 `chrome.storage.local`，不得进入源码、manifest 或提交记录。
 - 只有 Codeforces 具体题目 URL 自动触发翻译；其他页面不得自动调用接口。
@@ -317,7 +317,7 @@ Expected: PASS. Then run `git add src/options; git commit -m "feat: add local De
 
 - [ ] **Step 1: Document local installation and Key location**
 
-README must state: open `edge://extensions`, enable Developer mode, choose “Load unpacked”, select `E:\\blog\\codeforces-zh-edge`, open Details → Extension options, and fill the API Key in the `API Key` field. State that the default model is `v4-flash`, the default endpoint is `https://api.deepseek.com/v1`, and the Key is stored locally.
+README must state: open `edge://extensions`, enable Developer mode, choose “Load unpacked”, select `D:\\codeforces-zh-edge`, open Details → Extension options, and fill the API Key in the `API Key` field. State that the default model is `deepseek-v4-flash`, the default endpoint is `https://api.deepseek.com`, and the Key is stored locally.
 
 - [ ] **Step 2: Run the complete automated suite**
 

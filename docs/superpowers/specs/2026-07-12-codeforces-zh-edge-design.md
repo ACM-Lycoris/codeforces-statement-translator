@@ -4,7 +4,7 @@
 
 创建一个仅供个人使用的本地 Microsoft Edge Manifest V3 扩展。用户打开 Codeforces 具体题目页后，扩展自动把题面和常见页面界面翻译为简体中文。翻译服务使用 DeepSeek 的 OpenAI 兼容接口，API Key 由用户在扩展设置页填写并保存在本机。
 
-扩展是独立项目，位于 `E:\\blog\\codeforces-zh-edge`，不修改 Hugo 博客仓库。
+扩展是独立项目，位于 `D:\\codeforces-zh-edge`，不修改 Hugo 博客仓库。
 
 ## 范围与触发条件
 
