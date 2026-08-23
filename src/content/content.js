@@ -1,224 +1,307 @@
 (function () {
   'use strict';
 
+  const CFZH = globalThis.CFZH;
+  const PANEL_ID = 'cfzh-panel';
+  const TRIGGER_ID = 'cfzh-trigger';
+  const CACHE_PREFIX = 'cfZhCache:';
   const CONFIG_KEY = 'cfZhConfig';
   const DEFAULT_MODEL = 'deepseek-v4-flash';
-  const CACHE_PREFIX = 'cfZhCache:';
-  const PROBLEM_PATH = /^\/(?:problemset\/problem\/\d+\/[A-Za-z0-9]+|contest\/\d+\/problem\/[A-Za-z0-9]+)(?:\/|$)/;
-  const UI_DICTIONARY = {
-    Submit: '提交', Problem: '题目', Problems: '题目', Input: '输入', Output: '输出',
-    Examples: '样例', Example: '样例', Note: '说明', Notes: '说明', Tags: '标签', Tutorial: '题解',
-    'Time limit per test': '单个测试的时间限制', 'Memory limit per test': '单个测试的内存限制',
-  };
-  const protectedNodes = new WeakMap();
-  let currentUrl = location.href;
-  let activeRun = 0;
 
-  function isProblemPage(urlValue) {
-    try {
-      const url = new URL(urlValue);
-      return /(^|\.)codeforces\.com$/i.test(url.hostname) && PROBLEM_PATH.test(url.pathname);
-    } catch {
-      return false;
-    }
-  }
+  const PANEL_MIN = 360;
+  const PANEL_MAX = 520;
+  const BODY_MIN = 920;
+  const BODY_MAX = 1200;
+  const GUTTER = 40;
 
-  function hashString(input) {
-    let hash = 2166136261;
-    for (let index = 0; index < input.length; index += 1) {
-      hash ^= input.charCodeAt(index);
-      hash = Math.imul(hash, 16777619);
-    }
-    return (hash >>> 0).toString(16).padStart(8, '0');
-  }
+  let panelWidth = 400;
+  let savedBodyStyle = null;
+  let sections = [];
 
-  function setStatus(state, text, withAction) {
-    let box = document.getElementById('cfzh-status');
-    if (!box) {
-      box = document.createElement('div');
-      box.id = 'cfzh-status';
-      document.documentElement.appendChild(box);
-    }
-    box.dataset.state = state;
-    box.textContent = text;
-    if (withAction) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = withAction.label;
-      button.addEventListener('click', withAction.onClick, { once: true });
-      box.appendChild(button);
-    }
-  }
+  const statementRoot = () => document.querySelector('.problem-statement');
+  const panelEl = () => document.getElementById(PANEL_ID);
 
-  function isExcluded(node) {
-    const parent = node.parentElement;
-    if (!parent) return true;
-    if (parent.closest('pre, code, script, style, textarea, .tex-span, .MathJax, .katex, .sample-test')) return true;
-    return !node.nodeValue || !/[A-Za-z]/.test(node.nodeValue);
-  }
+  /* ---------------- 布局：压窄 #body，保证不遮挡题面 ---------------- */
 
-  function collectSegments(root) {
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    const segments = [];
-    let node;
-    let index = 0;
-    while ((node = walker.nextNode())) {
-      if (isExcluded(node)) continue;
-      const source = node.nodeValue;
-      const id = `p${index++}`;
-      protectedNodes.set(node, source);
-      segments.push({ id, node, source });
-    }
-    return segments;
-  }
-
-  function protectText(text) {
-    const tokens = [];
-    const value = text.replace(/(`[^`]*`|```[\s\S]*?```|https?:\/\/[^\s]+|\$[^$\n]+\$|\\\([^\n]+?\\\))/g, (match) => {
-      const index = tokens.push(match) - 1;
-      return `__CFZH_TOKEN_${index}__`;
-    });
-    return { value, tokens };
-  }
-
-  function restoreText(text, tokens) {
-    return String(text).replace(/__CFZH_TOKEN_(\d+)__/g, (full, index) => tokens[Number(index)] ?? full);
-  }
-
-  function preserveWhitespace(source, translated) {
-    const leading = source.match(/^\s*/)?.[0] || '';
-    const trailing = source.match(/\s*$/)?.[0] || '';
-    return `${leading}${translated.trim()}${trailing}`;
-  }
-
-  function translateUiText(text) {
-    const trimmed = text.trim();
-    const replacement = UI_DICTIONARY[trimmed];
-    if (!replacement) return text;
-    const start = text.indexOf(trimmed);
-    return `${text.slice(0, start)}${replacement}${text.slice(start + trimmed.length)}`;
-  }
-
-  function applyUiDictionary(root) {
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    let node;
-    while ((node = walker.nextNode())) {
-      if (node.parentElement?.closest('#cfzh-status, .problem-statement, pre, code, script, style')) continue;
-      const translated = translateUiText(node.nodeValue);
-      if (translated !== node.nodeValue) node.nodeValue = translated;
-    }
-  }
-
-  async function getConfig() {
-    const stored = await chrome.storage.local.get(CONFIG_KEY);
-    const storedModel = String(stored[CONFIG_KEY]?.model || DEFAULT_MODEL).trim();
-    return {
-      model: storedModel === 'v4-flash' ? DEFAULT_MODEL : (storedModel || DEFAULT_MODEL),
-      translateUi: stored[CONFIG_KEY]?.translateUi !== false,
-    };
-  }
-
-  function getCache(key) {
-    return chrome.storage.local.get(`${CACHE_PREFIX}${key}`).then((value) => value[`${CACHE_PREFIX}${key}`]);
-  }
-
-  function setCache(key, translations) {
-    return chrome.storage.local.set({ [`${CACHE_PREFIX}${key}`]: { translations, createdAt: Date.now() } });
-  }
-
-  function restoreEnglish(segments) {
-    for (const segment of segments) segment.node.nodeValue = protectedNodes.get(segment.node) || segment.source;
-  }
-
-  async function translateCurrentProblem() {
-    const runId = ++activeRun;
-    const root = document.querySelector('.problem-statement');
-    if (!isProblemPage(location.href) || !root) return;
-    setStatus('loading', '翻译中…');
-    const config = await getConfig();
-    const segments = collectSegments(root);
-    if (!segments.length) {
-      setStatus('done', '已完成');
-      return;
-    }
-    const sourceText = segments.map(({ source }) => source).join('\n');
-    const cacheKey = hashString(`${location.href}\n${config.model}\n${sourceText}`);
-    try {
-      const cached = await getCache(cacheKey);
-      if (runId !== activeRun) return;
-      const translations = cached?.translations;
-      if (translations) {
-        applyTranslations(segments, translations);
-      } else {
-        const requestSegments = segments.map(({ id, source }) => {
-          const protectedValue = protectText(source);
-          return { id, text: protectedValue.value, tokens: protectedValue.tokens };
-        });
-        const translations = {};
-        const batchSize = 24;
-        for (let start = 0; start < requestSegments.length; start += batchSize) {
-          const batch = requestSegments.slice(start, start + batchSize);
-          const response = await chrome.runtime.sendMessage({
-            type: 'translateSegments',
-            segments: batch.map(({ id, text }) => ({ id, text })),
-          });
-          if (!response?.ok) throw new Error(response?.error || '翻译请求失败');
-          Object.assign(translations, response.translations);
-        }
-        const translationsWithTokens = {};
-        for (const segment of requestSegments) {
-          translationsWithTokens[segment.id] = {
-            text: restoreText(translations[segment.id], segment.tokens),
-            source: segments.find((item) => item.id === segment.id).source,
-          };
-        }
-        await setCache(cacheKey, translationsWithTokens);
-        applyTranslations(segments, translationsWithTokens);
-      }
-      if (config.translateUi) applyUiDictionary(document.body);
-      if (runId === activeRun) {
-        setStatus('done', '已完成', { label: '显示英文', onClick: () => restoreEnglish(segments) });
-      }
-    } catch (error) {
-      if (runId !== activeRun) return;
-      restoreEnglish(segments);
-      setStatus('error', error.message || '翻译失败', { label: '重试', onClick: translateCurrentProblem });
-    }
-  }
-
-  function applyTranslations(segments, translations) {
-    for (const segment of segments) {
-      const item = translations[segment.id];
-      if (!item) throw new Error(`缺少段落 ${segment.id}`);
-      segment.node.nodeValue = preserveWhitespace(item.source || segment.source, item.text || item);
-    }
-  }
-
-  function scheduleForNavigation() {
-    if (location.href === currentUrl) return;
-    currentUrl = location.href;
-    window.setTimeout(translateCurrentProblem, 300);
-  }
-
-  function watchNavigation() {
-    for (const method of ['pushState', 'replaceState']) {
-      const original = history[method];
-      history[method] = function (...args) {
-        const result = original.apply(this, args);
-        scheduleForNavigation();
-        return result;
+  function applyLayout() {
+    const body = document.querySelector('#body');
+    if (!body) return;
+    if (savedBodyStyle === null) {
+      savedBodyStyle = {
+        width: body.style.width,
+        maxWidth: body.style.maxWidth,
+        marginLeft: body.style.marginLeft,
+        marginRight: body.style.marginRight,
       };
     }
-    window.addEventListener('popstate', scheduleForNavigation);
-    window.addEventListener('hashchange', scheduleForNavigation);
+    const avail = Math.min(BODY_MAX, Math.max(BODY_MIN, window.innerWidth - panelWidth - GUTTER));
+    body.style.width = `${avail}px`;
+    body.style.maxWidth = `${avail}px`;
+    body.style.marginLeft = '8px';
+    body.style.marginRight = '0px';
   }
 
-  window.addEventListener('DOMContentLoaded', () => {
-    watchNavigation();
-    translateCurrentProblem();
-  }, { once: true });
-  if (document.readyState !== 'loading') {
-    watchNavigation();
-    translateCurrentProblem();
+  function restoreLayout() {
+    const body = document.querySelector('#body');
+    if (body && savedBodyStyle) Object.assign(body.style, savedBodyStyle);
+    savedBodyStyle = null;
   }
+
+  // 不变量：题面右边缘 ≤ 面板左边缘。不满足则收窄面板，直到满足或触底。
+  function enforceNoOverlap() {
+    const root = statementRoot();
+    const panel = panelEl();
+    if (!root || !panel) return;
+    for (let guard = 0; guard < 20; guard += 1) {
+      const right = root.getBoundingClientRect().right;
+      if (right <= window.innerWidth - panelWidth) break;
+      if (panelWidth <= PANEL_MIN) break;
+      panelWidth = Math.max(PANEL_MIN, panelWidth - 20);
+      applyLayout();
+      panel.style.width = `${panelWidth}px`;
+    }
+  }
+
+  function setPanelWidth(next) {
+    panelWidth = Math.min(PANEL_MAX, Math.max(PANEL_MIN, next));
+    const panel = panelEl();
+    if (panel) panel.style.width = `${panelWidth}px`;
+    applyLayout();
+    enforceNoOverlap();
+  }
+
+  /* ---------------- 面板 ---------------- */
+
+  function buildPanel() {
+    const panel = document.createElement('div');
+    panel.id = PANEL_ID;
+    panel.style.width = `${panelWidth}px`;
+
+    const grip = document.createElement('div');
+    grip.id = 'cfzh-resize';
+
+    const head = document.createElement('div');
+    head.className = 'cfzh-head';
+    const title = document.createElement('strong');
+    title.textContent = '中文题面';
+    const again = document.createElement('button');
+    again.type = 'button';
+    again.textContent = '重新翻译';
+    again.addEventListener('click', () => translateAll({ ignoreCache: true }));
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = '关闭';
+    close.addEventListener('click', closePanel);
+    head.append(title, again, close);
+
+    const body = document.createElement('div');
+    body.className = 'cfzh-body';
+
+    panel.append(grip, head, body);
+    document.body.appendChild(panel);
+
+    let dragging = false;
+    grip.addEventListener('mousedown', (event) => { dragging = true; event.preventDefault(); });
+    window.addEventListener('mousemove', (event) => {
+      if (dragging) setPanelWidth(window.innerWidth - event.clientX);
+    });
+    window.addEventListener('mouseup', () => { dragging = false; });
+    window.addEventListener('resize', () => {
+      const current = panelEl();
+      if (current && !current.hidden) { applyLayout(); enforceNoOverlap(); }
+    });
+    return panel;
+  }
+
+  function openPanel() {
+    const panel = panelEl() || buildPanel();
+    panel.hidden = false;
+    applyLayout();
+    enforceNoOverlap();
+    return panel;
+  }
+
+  function resetTrigger() {
+    const trigger = document.getElementById(TRIGGER_ID);
+    if (trigger) { trigger.disabled = false; trigger.textContent = '中文题面'; }
+  }
+
+  function closePanel() {
+    const panel = panelEl();
+    if (panel) panel.hidden = true;
+    restoreLayout();
+    resetTrigger();
+  }
+
+  const panelBody = () => panelEl().querySelector('.cfzh-body');
+  const sectionSlot = (section) => panelEl().querySelector(`[data-section="${section.key}"]`);
+
+  function setState(slot, text, className) {
+    slot.textContent = '';
+    const line = document.createElement('p');
+    line.className = className;
+    line.textContent = text;
+    slot.appendChild(line);
+    return line;
+  }
+
+  // 一律用文本节点写入，绝不 innerHTML：模型输出不可信。
+  // MathJax 会自行扫描文本节点里的 $$$…$$$ 分隔符。
+  function writeParagraphs(container, text) {
+    for (const block of String(text).split(/\n{2,}/)) {
+      const paragraph = document.createElement('p');
+      block.split('\n').forEach((line, index) => {
+        if (index) paragraph.appendChild(document.createElement('br'));
+        paragraph.appendChild(document.createTextNode(line));
+      });
+      container.appendChild(paragraph);
+    }
+  }
+
+  function renderSkeleton() {
+    const body = panelBody();
+    body.textContent = '';
+    for (const section of sections) {
+      const heading = document.createElement('h2');
+      heading.textContent = section.title;
+      body.appendChild(heading);
+      const slot = document.createElement('div');
+      slot.dataset.section = section.key;
+      setState(slot, '翻译中…', 'cfzh-state');
+      body.appendChild(slot);
+    }
+  }
+
+  function renderTranslated(section, translated) {
+    const slot = sectionSlot(section);
+    slot.textContent = '';
+    writeParagraphs(slot, CFZH.restoreFormulas(translated, section.formulas));
+  }
+
+  function renderFailure(section, message) {
+    const slot = sectionSlot(section);
+    const line = setState(slot, message, 'cfzh-error');
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'cfzh-retry';
+    retry.textContent = '重试本节';
+    retry.addEventListener('click', () => runSection(section));
+    line.appendChild(retry);
+    // 兜底展示英文原文，绝不渲染占位符残缺的译文。
+    const fallback = document.createElement('div');
+    fallback.className = 'cfzh-fallback';
+    writeParagraphs(fallback, CFZH.restoreFormulas(section.text, section.formulas));
+    slot.appendChild(fallback);
+  }
+
+  function typeset() {
+    document.dispatchEvent(new CustomEvent('cfzh:typeset'));
+  }
+
+  /* ---------------- 翻译 ---------------- */
+
+  async function readModel() {
+    const stored = await chrome.storage.local.get(CONFIG_KEY);
+    const model = String(stored?.[CONFIG_KEY]?.model || DEFAULT_MODEL).trim();
+    return model === 'v4-flash' ? DEFAULT_MODEL : (model || DEFAULT_MODEL);
+  }
+
+  const cacheGet = (key) => chrome.storage.local.get(CACHE_PREFIX + key).then((v) => v[CACHE_PREFIX + key]);
+  const cacheSet = (key, value) => chrome.storage.local.set({ [CACHE_PREFIX + key]: value });
+
+  async function requestSection(section) {
+    const glossary = CFZH.buildGlossary(section.formulas);
+    let lastError = '翻译失败';
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const response = await chrome.runtime.sendMessage({
+        type: 'translateSection',
+        text: section.text,
+        glossary,
+      });
+      if (!response?.ok) { lastError = response?.error || '翻译失败'; continue; }
+      const check = CFZH.validatePlaceholders(response.text, section.formulas.length);
+      if (check.ok) return response.text;
+      const parts = [];
+      if (check.missing.length) parts.push(`缺失 ${check.missing.join('、')}`);
+      if (check.duplicated.length) parts.push(`重复 ${check.duplicated.join('、')}`);
+      if (check.unknown.length) parts.push(`多出 ${check.unknown.join('、')}`);
+      lastError = `公式占位符校验失败（${parts.join('，')}）`;
+    }
+    throw new Error(lastError);
+  }
+
+  async function runSection(section) {
+    setState(sectionSlot(section), '翻译中…', 'cfzh-state');
+    try {
+      const translated = await requestSection(section);
+      renderTranslated(section, translated);
+      typeset();
+      return { key: section.key, text: translated };
+    } catch (error) {
+      renderFailure(section, error.message || '翻译失败');
+      typeset();
+      return null;
+    }
+  }
+
+  async function translateAll({ ignoreCache = false } = {}) {
+    const root = statementRoot();
+    if (!root) return;
+    const trigger = document.getElementById(TRIGGER_ID);
+    if (trigger) { trigger.disabled = true; trigger.textContent = '翻译中…'; }
+
+    openPanel();
+    sections = CFZH.extractSections(root);
+    if (!sections.length) {
+      panelBody().textContent = '未能在本页找到题面内容。';
+      resetTrigger();
+      return;
+    }
+    renderSkeleton();
+
+    try {
+      const model = await readModel();
+      const cacheKey = CFZH.buildCacheKey({
+        path: location.pathname,
+        model,
+        sourceText: sections.map((section) => section.text).join('\n\n'),
+      });
+
+      if (!ignoreCache) {
+        const cached = await cacheGet(cacheKey);
+        if (cached) {
+          for (const section of sections) {
+            if (cached[section.key]) renderTranslated(section, cached[section.key]);
+            else renderFailure(section, '缓存缺少该节');
+          }
+          typeset();
+          return;
+        }
+      }
+
+      const results = await Promise.all(sections.map((section) => runSection(section)));
+      const done = results.filter(Boolean);
+      if (done.length === sections.length) {
+        await cacheSet(cacheKey, Object.fromEntries(done.map(({ key, text }) => [key, text])));
+      }
+    } finally {
+      resetTrigger();
+    }
+  }
+
+  /* ---------------- 触发按钮 ---------------- */
+
+  function injectTrigger() {
+    const root = statementRoot();
+    if (!root || document.getElementById(TRIGGER_ID)) return;
+    if (getComputedStyle(root).position === 'static') root.style.position = 'relative';
+    const button = document.createElement('button');
+    button.id = TRIGGER_ID;
+    button.type = 'button';
+    button.textContent = '中文题面';
+    button.addEventListener('click', () => translateAll());
+    root.appendChild(button);
+  }
+
+  if (CFZH && CFZH.isProblemPage(location.href)) injectTrigger();
 })();

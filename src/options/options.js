@@ -6,7 +6,6 @@ const fields = {
   apiBaseUrl: document.querySelector('#apiBaseUrl'),
   apiKey: document.querySelector('#apiKey'),
   model: document.querySelector('#model'),
-  translateUi: document.querySelector('#translateUi'),
 };
 
 function showStatus(message, error = false) {
@@ -19,7 +18,6 @@ async function fillForm() {
   fields.apiBaseUrl.value = config.apiBaseUrl || DEFAULT_CONFIG.apiBaseUrl;
   fields.apiKey.value = config.apiKey;
   fields.model.value = config.model || DEFAULT_CONFIG.model;
-  fields.translateUi.checked = config.translateUi;
 }
 
 form.addEventListener('submit', async (event) => {
@@ -29,7 +27,6 @@ form.addEventListener('submit', async (event) => {
       apiBaseUrl: fields.apiBaseUrl.value,
       apiKey: fields.apiKey.value,
       model: fields.model.value,
-      translateUi: fields.translateUi.checked,
     });
     showStatus('设置已保存。');
   } catch (error) {
@@ -43,7 +40,6 @@ document.querySelector('#testConnection').addEventListener('click', async () => 
       apiBaseUrl: fields.apiBaseUrl.value,
       apiKey: fields.apiKey.value,
       model: fields.model.value,
-      translateUi: fields.translateUi.checked,
     });
     const result = await chrome.runtime.sendMessage({ type: 'testConnection' });
     showStatus(result?.ok ? '连接成功。' : (result?.error || '连接失败。'), !result?.ok);

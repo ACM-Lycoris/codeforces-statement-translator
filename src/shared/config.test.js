@@ -11,12 +11,10 @@ test('normalizes base URL and trims model/key', () => {
     apiBaseUrl: 'https://api.deepseek.com/v1/',
     apiKey: '  sk-test  ',
     model: '  custom-model  ',
-    translateUi: false,
   }), {
     apiBaseUrl: 'https://api.deepseek.com',
     apiKey: 'sk-test',
     model: 'custom-model',
-    translateUi: false,
   });
 });
 
@@ -29,6 +27,5 @@ test('migrates the previous v4-flash setting to the official model ID', () => {
     apiBaseUrl: 'https://api.deepseek.com',
     apiKey: 'sk-test',
     model: 'deepseek-v4-flash',
-    translateUi: true,
   });
 });

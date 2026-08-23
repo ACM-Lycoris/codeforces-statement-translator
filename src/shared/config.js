@@ -5,7 +5,6 @@ export const DEFAULT_CONFIG = Object.freeze({
   apiBaseUrl: 'https://api.deepseek.com',
   apiKey: '',
   model: 'deepseek-v4-flash',
-  translateUi: true,
 });
 
 export function normalizeConfig(input = {}) {
@@ -18,7 +17,6 @@ export function normalizeConfig(input = {}) {
     apiBaseUrl: apiBaseUrl || DEFAULT_CONFIG.apiBaseUrl,
     apiKey: String(input.apiKey ?? '').trim(),
     model: model || DEFAULT_CONFIG.model,
-    translateUi: input.translateUi !== false,
   };
 }
 
